@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="nothing_black">#0A0A0A</color>
+    <color name="nothing_gold">#E5B800</color>
+    <color name="nothing_gold_dim">#A07D00</color>
+    <color name="nothing_surface">#111111</color>
+    <color name="nothing_surface_2">#1A1A1A</color>
+    <color name="nothing_text_primary">#FFFFFF</color>
+    <color name="nothing_text_secondary">#888888</color>
+    <color name="nothing_divider">#222222</color>
+</resources>
