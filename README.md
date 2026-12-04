@@ -54,7 +54,7 @@ CI (and any machine without that file) uses environment variables instead:
 | `RELEASE_KEY_ALIAS` | key alias (`nothing-music`) |
 | `RELEASE_KEY_PASSWORD` | key password |
 
-`.github/workflows/release.yml` decodes a base64 keystore from the `RELEASE_KEYSTORE_BASE64` secret, builds a signed APK on every push to `main` and uploads it as a workflow artifact.
+`.github/workflows/release.yml` decodes a base64 keystore from the `RELEASE_KEYSTORE_BASE64` secret, builds a signed APK, and publishes it as a GitHub Release when a `v*` tag is pushed. For example, run `git tag v1.0.0 && git push origin v1.0.0`. The APK is also uploaded as a workflow artifact.
 
 ## HMS Setup
 
