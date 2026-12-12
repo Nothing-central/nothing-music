@@ -48,7 +48,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.nothingmusic.HmsAnalytics
 import com.nothingmusic.R
 import com.nothingmusic.VlcMusicPlayer
 import com.nothingmusic.data.MusicRepository
@@ -675,7 +674,6 @@ fun playSongWithContext(context: android.content.Context, song: Song) {
     val (queue, label) = com.nothingmusic.data.AutoQueue.buildForSong(context, song)
     val index = queue.indexOfFirst { it.id == song.id }.coerceAtLeast(0)
     VlcMusicPlayer.playQueue(context, queue, index, label)
-    HmsAnalytics.trackSongPlayed(context, song.title, song.artist)
 }
 
 // ---------------------------------------------------------------------------

@@ -83,48 +83,50 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             MusicTheme {
-                var ready by remember { mutableStateOf(false) }
-                var hasPermission by remember { mutableStateOf(checkPermission()) }
+                PrivacyGate {
+                    var ready by remember { mutableStateOf(false) }
+                    var hasPermission by remember { mutableStateOf(checkPermission()) }
 
-                LaunchedEffect(Unit) {
-                    kotlinx.coroutines.delay(2500)
-                    if (!checkPermission()) {
-                        requestPermission()
+                    LaunchedEffect(Unit) {
+                        kotlinx.coroutines.delay(2500)
+                        if (!checkPermission()) {
+                            requestPermission()
+                        } else {
+                            hasPermission = true
+                        }
+                        ready = true
+                    }
+
+                    LaunchedEffect(Unit) {
+                        while (!hasPermission) {
+                            kotlinx.coroutines.delay(500)
+                            if (checkPermission()) hasPermission = true
+                        }
+                    }
+
+                    LaunchedEffect(hasPermission) {
+                        if (hasPermission && !MusicRepository.ready.value) {
+                            val intent = android.content.Intent(this@MainActivity, MusicScanService::class.java)
+                            startService(intent)
+                            lifecycleScope.launch { MusicRepository.scan(this@MainActivity) }
+                        }
+                    }
+
+                    if (!ready) {
+                        SplashScreen()
+                    } else if (!hasPermission && !checkPermission()) {
+                        PermissionScreen(onRequest = { requestPermission() })
                     } else {
-                        hasPermission = true
-                    }
-                    ready = true
-                }
-
-                LaunchedEffect(Unit) {
-                    while (!hasPermission) {
-                        kotlinx.coroutines.delay(500)
-                        if (checkPermission()) hasPermission = true
-                    }
-                }
-
-                LaunchedEffect(hasPermission) {
-                    if (hasPermission && !MusicRepository.ready.value) {
-                        val intent = android.content.Intent(this@MainActivity, MusicScanService::class.java)
-                        startService(intent)
-                        lifecycleScope.launch { MusicRepository.scan(this@MainActivity) }
-                    }
-                }
-
-                if (!ready) {
-                    SplashScreen()
-                } else if (!hasPermission && !checkPermission()) {
-                    PermissionScreen(onRequest = { requestPermission() })
-                } else {
-                    if (!hasPermission) hasPermission = checkPermission()
-                    var onboarded by remember { mutableStateOf(SettingsStore.onboarded(this@MainActivity)) }
-                    if (!onboarded) {
-                        OnboardingScreen(onFinish = {
-                            SettingsStore.setOnboarded(this@MainActivity, true)
-                            onboarded = true
-                        })
-                    } else {
-                        MainApp()
+                        if (!hasPermission) hasPermission = checkPermission()
+                        var onboarded by remember { mutableStateOf(SettingsStore.onboarded(this@MainActivity)) }
+                        if (!onboarded) {
+                            OnboardingScreen(onFinish = {
+                                SettingsStore.setOnboarded(this@MainActivity, true)
+                                onboarded = true
+                            })
+                        } else {
+                            MainApp()
+                        }
                     }
                 }
             }
@@ -148,6 +150,11 @@ class MainActivity : ComponentActivity() {
         }
         permissionLauncher.launch(permission)
     }
+}
+
+@Composable
+private fun PrivacyGate(content: @Composable () -> Unit) {
+    content()
 }
 
 private enum class MainTab { Audio, Playlists, Equalizer, Settings }
@@ -322,7 +329,7 @@ private fun PermissionScreen(onRequest: () -> Unit) {
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            "Music reads audio files on this device to build your library. Nothing leaves the phone.",
+            "Music reads audio files on this device to build your library. Your music files are not uploaded.",
             color = NothingTextSecondary,
             fontSize = 13.sp,
             lineHeight = 19.sp,
