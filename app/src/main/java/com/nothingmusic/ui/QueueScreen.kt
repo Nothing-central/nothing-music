@@ -1,5 +1,15 @@
 package com.nothingmusic.ui
 
+import androidx.compose.foundation.clickable
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import com.nothingmusic.data.PlaylistStore
+import com.nothingmusic.ui.theme.NothingSurface2
+import com.nothingmusic.ui.theme.NothingGoldDim
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,6 +47,36 @@ fun QueueScreen(onClose: () -> Unit) {
     val queue by VlcMusicPlayer.queue.collectAsState()
     val index by VlcMusicPlayer.currentIndex.collectAsState()
     val label by VlcMusicPlayer.queueLabel.collectAsState()
+    var saving by remember { mutableStateOf(false) }
+    var name by remember { mutableStateOf("") }
+
+    if (saving) {
+        AlertDialog(
+            onDismissRequest = { saving = false },
+            containerColor = NothingSurface2,
+            title = { Text("Save as playlist", color = NothingTextPrimary, fontSize = 18.sp) },
+            text = {
+                OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Name") }, singleLine = true)
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (name.isNotBlank()) {
+                        val made = PlaylistStore.create(context, name.trim())
+                        val all = PlaylistStore.load(context).map {
+                            if (it.id == made.id) it.copy(songIds = queue.map { s -> s.id }.distinct()) else it
+                        }
+                        PlaylistStore.save(context, all)
+                        android.widget.Toast.makeText(context, "Playlist saved", android.widget.Toast.LENGTH_SHORT).show()
+                        name = ""
+                        saving = false
+                    }
+                }) { Text("Save", color = NothingGold) }
+            },
+            dismissButton = {
+                TextButton(onClick = { saving = false }) { Text("Cancel", color = NothingGoldDim) }
+            }
+        )
+    }
 
     Column(Modifier.fillMaxSize().background(NothingBlack)) {
         Row(Modifier.fillMaxWidth().height(52.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -51,6 +91,9 @@ fun QueueScreen(onClose: () -> Unit) {
                     overflow = TextOverflow.Ellipsis
                 )
                 Text("${queue.size} tracks", color = NothingTextSecondary, fontSize = 11.sp)
+            }
+            if (queue.isNotEmpty()) {
+                VlcIconButton(R.drawable.ic_add, { saving = true }, tint = NothingGold)
             }
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(NothingDivider))
@@ -72,7 +115,7 @@ fun QueueScreen(onClose: () -> Unit) {
                             }
                         }
                         Spacer(Modifier.width(10.dp))
-                        Column(Modifier.weight(1f)) {
+                        Column(Modifier.weight(1f).clickable { VlcMusicPlayer.jumpTo(i) }) {
                             Text(
                                 song.title,
                                 color = if (i == index) NothingGold else NothingTextPrimary,
@@ -88,30 +131,10 @@ fun QueueScreen(onClose: () -> Unit) {
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
-                        VlcIconButton(R.drawable.ic_chevron_up, {
-                            if (i > 0) {
-                                val newQueue = queue.toMutableList()
-                                val moved = newQueue.removeAt(i)
-                                newQueue.add(i - 1, moved)
-                                val newIndex = when (index) {
-                                    i -> i - 1
-                                    i - 1 -> i
-                                    else -> index
-                                }
-                                VlcMusicPlayer.playQueue(context, newQueue, newIndex, label)
-                            }
-                        }, size = 18.dp, tint = NothingTextSecondary)
+                        VlcIconButton(R.drawable.ic_chevron_up, { VlcMusicPlayer.move(i, i - 1) }, size = 18.dp, tint = NothingTextSecondary)
+                        VlcIconButton(R.drawable.ic_chevron_down, { VlcMusicPlayer.move(i, i + 1) }, size = 18.dp, tint = NothingTextSecondary)
                         if (queue.size > 1) {
-                            VlcIconButton(R.drawable.ic_close, {
-                                val newQueue = queue.toMutableList().apply { removeAt(i) }
-                                val newIndex = if (i < index) (index - 1) else index
-                                VlcMusicPlayer.playQueue(
-                                    context,
-                                    newQueue,
-                                    newIndex.coerceIn(0, newQueue.size - 1),
-                                    label
-                                )
-                            }, size = 18.dp, tint = NothingTextSecondary)
+                            VlcIconButton(R.drawable.ic_close, { VlcMusicPlayer.removeFromQueue(i) }, size = 18.dp, tint = NothingTextSecondary)
                         }
                     }
                 }

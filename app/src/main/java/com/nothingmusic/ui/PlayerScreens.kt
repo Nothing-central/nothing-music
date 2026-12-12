@@ -57,12 +57,14 @@ fun NowPlayingScreen(song: Song, onClose: () -> Unit) {
     val isPlaying by VlcMusicPlayer.isPlaying.collectAsState()
     val position by VlcMusicPlayer.position.collectAsState()
     val duration by VlcMusicPlayer.duration.collectAsState()
+    val shuffle by VlcMusicPlayer.shuffle.collectAsState()
+    val repeat by VlcMusicPlayer.repeat.collectAsState()
     var showMenu by remember { mutableStateOf(false) }
     var showQueue by remember { mutableStateOf(false) }
     var showEq by remember { mutableStateOf(false) }
     var showSleep by remember { mutableStateOf(false) }
     var showInfo by remember { mutableStateOf(false) }
-    val art = rememberAlbumBitmap(song.albumArtUri, 720)
+    val art = rememberAlbumBitmap(song.artKey, 720)
 
     Box(Modifier.fillMaxSize().background(NothingBlack)) {
         if (art != null) {
@@ -98,7 +100,7 @@ fun NowPlayingScreen(song: Song, onClose: () -> Unit) {
                 Modifier.weight(1f).fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
                 contentAlignment = Alignment.Center
             ) {
-                AlbumArt(song.albumArtUri, Modifier.aspectRatio(1f), corner = 0.dp, pxTarget = 720)
+                AlbumArt(song.artKey, Modifier.aspectRatio(1f), corner = 0.dp, pxTarget = 720)
             }
 
             Column(Modifier.padding(horizontal = 24.dp)) {
@@ -152,9 +154,19 @@ fun NowPlayingScreen(song: Song, onClose: () -> Unit) {
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                Box(Modifier.clickable { VlcMusicPlayer.toggleShuffle() }.padding(10.dp)) {
+                    VlcIcon(R.drawable.ic_shuffle, 22.dp, if (shuffle) NothingGold else NothingTextSecondary)
+                }
                 VlcIconButton(R.drawable.ic_prev, { VlcMusicPlayer.playPrevious() }, size = 26.dp)
                 VlcPlayCircle(isPlaying = isPlaying, size = 62.dp) { VlcMusicPlayer.togglePlayPause() }
                 VlcIconButton(R.drawable.ic_next, { VlcMusicPlayer.playNext() }, size = 26.dp)
+                Box(Modifier.clickable { VlcMusicPlayer.cycleRepeat() }.padding(10.dp)) {
+                    VlcIcon(
+                        if (repeat == VlcMusicPlayer.RepeatMode.ONE) R.drawable.ic_repeat_one else R.drawable.ic_repeat,
+                        22.dp,
+                        if (repeat == VlcMusicPlayer.RepeatMode.OFF) NothingTextSecondary else NothingGold
+                    )
+                }
             }
             Spacer(Modifier.height(18.dp))
         }

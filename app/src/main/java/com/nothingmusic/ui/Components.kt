@@ -248,7 +248,7 @@ fun VlcMiniPlayer(
             Modifier.fillMaxWidth().height(58.dp).padding(start = 16.dp, end = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            AlbumArt(song.albumArtUri, Modifier.size(40.dp))
+            AlbumArt(song.artKey, Modifier.size(40.dp))
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(song.title, color = NothingTextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -284,7 +284,7 @@ fun VlcSongRow(
             .padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        AlbumArt(song.albumArtUri, Modifier.size(40.dp))
+        AlbumArt(song.artKey, Modifier.size(40.dp))
         Spacer(Modifier.width(12.dp))
         Text(
             text = remember(song.title, subtitle, isCurrent) {
@@ -386,7 +386,7 @@ private val albumArtCache = object : android.util.LruCache<String, Bitmap>(160) 
 suspend fun warmAlbumArtCache(context: android.content.Context, songs: List<Song>, limit: Int = 120) {
     withContext(Dispatchers.IO) {
         val targets = songs.asSequence()
-            .mapNotNull { it.albumArtUri }
+            .mapNotNull { it.artKey }
             .distinct()
             .take(limit)
             .toList()
@@ -415,33 +415,8 @@ fun rememberAlbumBitmap(uri: String?, targetPx: Int = 176): Bitmap? {
     return bmp
 }
 
-private fun decodeAlbumArt(context: android.content.Context, uri: String, targetPx: Int): Bitmap? {
-    val resolver = context.contentResolver
-    val parsed = Uri.parse(uri)
-    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-    try {
-        resolver.openInputStream(parsed)?.use { BitmapFactory.decodeStream(it, null, bounds) }
-    } catch (_: Throwable) {
-    }
-    var sample = 1
-    val longest = maxOf(bounds.outWidth, bounds.outHeight)
-    if (longest > 0) {
-        while (longest / (sample * 2) >= targetPx) sample *= 2
-    }
-    val options = BitmapFactory.Options().apply {
-        inSampleSize = sample
-        inPreferredConfig = Bitmap.Config.RGB_565
-    }
-    return try {
-        resolver.openInputStream(parsed)?.use { BitmapFactory.decodeStream(it, null, options) }
-    } catch (_: Throwable) {
-        try {
-            BitmapFactory.decodeFile(uri, options)
-        } catch (_: Throwable) {
-            null
-        }
-    }
-}
+private fun decodeAlbumArt(context: android.content.Context, uri: String, targetPx: Int): Bitmap? =
+    com.nothingmusic.ArtLoader.load(context, uri, targetPx)
 
 @Composable
 fun VlcPlayCircle(isPlaying: Boolean, size: Dp = 56.dp, onClick: () -> Unit) {

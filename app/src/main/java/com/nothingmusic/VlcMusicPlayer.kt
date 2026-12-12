@@ -42,6 +42,35 @@ object VlcMusicPlayer {
 
     private var equalizer: MediaPlayer.Equalizer? = null
 
+    enum class RepeatMode { OFF, ALL, ONE }
+
+    private val _shuffle = MutableStateFlow(false)
+    val shuffle: StateFlow<Boolean> = _shuffle.asStateFlow()
+
+    private val _repeat = MutableStateFlow(RepeatMode.OFF)
+    val repeat: StateFlow<RepeatMode> = _repeat.asStateFlow()
+
+    private var originalQueue: List<Song> = emptyList()
+    private var ended = false
+
+    fun toggleShuffle() {
+        val current = currentSong()
+        _shuffle.value = !_shuffle.value
+        if (current == null) return
+        if (_shuffle.value) {
+            val rest = _queue.value.toMutableList().apply { removeAt(_currentIndex.value) }
+            _queue.value = listOf(current) + rest.shuffled()
+            _currentIndex.value = 0
+        } else {
+            _queue.value = originalQueue
+            _currentIndex.value = originalQueue.indexOfFirst { it.id == current.id }.coerceAtLeast(0)
+        }
+    }
+
+    fun cycleRepeat() {
+        _repeat.value = RepeatMode.values()[(_repeat.value.ordinal + 1) % 3]
+    }
+
     fun init(context: Context) {
         appContext = context.applicationContext
         try {
@@ -91,10 +120,63 @@ object VlcMusicPlayer {
 
     fun playQueue(context: Context? = null, songs: List<Song>, startIndex: Int = 0, label: String = "") {
         if (songs.isEmpty()) return
-        _queue.value = songs
-        _currentIndex.value = startIndex.coerceIn(0, songs.size - 1)
+        originalQueue = songs
+        val start = startIndex.coerceIn(0, songs.size - 1)
+        if (_shuffle.value) {
+            val rest = songs.toMutableList()
+            val first = rest.removeAt(start)
+            _queue.value = listOf(first) + rest.shuffled()
+            _currentIndex.value = 0
+        } else {
+            _queue.value = songs
+            _currentIndex.value = start
+        }
         _queueLabel.value = label
         playCurrent(context)
+    }
+
+    fun jumpTo(i: Int) {
+        if (i !in _queue.value.indices) return
+        _currentIndex.value = i
+        playCurrent()
+        PlaybackService.instance?.updateNotification()
+    }
+
+    fun move(from: Int, to: Int) {
+        val list = _queue.value.toMutableList()
+        if (from !in list.indices || to !in list.indices) return
+        val now = _currentIndex.value
+        list.add(to, list.removeAt(from))
+        _queue.value = list
+        _currentIndex.value = when {
+            now == from -> to
+            now in (from + 1)..to -> now - 1
+            now in to until from -> now + 1
+            else -> now
+        }
+        if (!_shuffle.value) originalQueue = list
+    }
+
+    fun removeFromQueue(i: Int) {
+        val list = _queue.value.toMutableList()
+        if (i !in list.indices || list.size == 1) return
+        val now = _currentIndex.value
+        val song = list.removeAt(i)
+        originalQueue = originalQueue - song
+        _queue.value = list
+        if (i < now) _currentIndex.value = now - 1
+        if (i == now) jumpTo(now.coerceAtMost(list.size - 1))
+    }
+
+    fun addNext(context: Context, song: Song) {
+        val list = _queue.value.toMutableList()
+        if (list.isEmpty()) {
+            playQueue(context, listOf(song), 0, song.artist)
+            return
+        }
+        list.add(_currentIndex.value + 1, song)
+        _queue.value = list
+        originalQueue = originalQueue + song
     }
 
     fun playSong(song: Song) {
@@ -135,6 +217,7 @@ object VlcMusicPlayer {
             } else {
                 try { player.setEqualizer(null) } catch (_: Throwable) {}
             }
+            ended = false
             player.play()
             _isPlaying.value = true
             context?.let { ctx ->
@@ -149,6 +232,15 @@ object VlcMusicPlayer {
     fun playNext(auto: Boolean = false) {
         val list = _queue.value
         if (list.isEmpty()) return
+        if (auto && _repeat.value == RepeatMode.ONE) {
+            playCurrent()
+            return
+        }
+        if (auto && _repeat.value == RepeatMode.OFF && _currentIndex.value == list.size - 1) {
+            ended = true
+            _isPlaying.value = false
+            return
+        }
         val next = (_currentIndex.value + 1) % list.size
         _currentIndex.value = next
         if (auto) {
@@ -187,6 +279,10 @@ object VlcMusicPlayer {
     }
 
     fun resume() {
+        if (ended) {
+            playCurrent()
+            return
+        }
         mediaPlayer?.play()
         _isPlaying.value = true
     }

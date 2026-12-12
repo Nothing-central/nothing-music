@@ -3,20 +3,19 @@ package com.nothingmusic.data
 import android.content.Context
 
 object AutoQueue {
+    private val separators = Regex("""\s*(?:,|;|&|/|\(|\)|\[|\]|\bfeat\b\.?|\bft\b\.?|\bfeaturing\b|\sx\s)\s*""", RegexOption.IGNORE_CASE)
+
+    private fun names(artist: String): Set<String> =
+        artist.split(separators)
+            .map { it.trim().lowercase() }
+            .filter { it.isNotEmpty() && it != "<unknown>" }
+            .toSet()
+
     fun buildForSong(context: Context, song: Song): Pair<List<Song>, String> {
-        val playlists = PlaylistStore.load(context)
-        val containing = playlists.firstOrNull { song.id in it.songIds }
-        return if (containing != null) {
-            val songs = containing.songIds.mapNotNull { id -> MusicRepository.songs.value.firstOrNull { it.id == id } }
-            val idx = songs.indexOfFirst { it.id == song.id }.coerceAtLeast(0)
-            Pair(songs, containing.name)
-        } else {
-            val artistSongs = MusicRepository.songs.value.filter { it.artist == song.artist }
-            val idx = artistSongs.indexOfFirst { it.id == song.id }.coerceAtLeast(0)
-            // start from song, then rest sorted by title
-            val rest = artistSongs.filter { it.id != song.id }.sortedBy { it.title }
-            val ordered = listOf(song) + rest
-            Pair(ordered, "Playing: ${song.artist}")
-        }
+        val wanted = names(song.artist)
+        val others = MusicRepository.songs.value.filter { it.id != song.id }
+        val (same, rest) = others.partition { s -> names(s.artist).any { it in wanted } }
+        val ordered = listOf(song) + same.sortedBy { it.title.lowercase() } + rest.shuffled()
+        return Pair(ordered, "Playing: ${song.artist}")
     }
 }

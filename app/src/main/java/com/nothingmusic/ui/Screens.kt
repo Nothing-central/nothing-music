@@ -48,7 +48,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.nothingmusic.HmsAnalytics
 import com.nothingmusic.R
 import com.nothingmusic.VlcMusicPlayer
 import com.nothingmusic.data.MusicRepository
@@ -191,7 +190,7 @@ fun AlbumsScreen(query: String) {
                 AlbumEntry(
                     title = album,
                     artist = tracks.first().artist,
-                    artUri = tracks.firstOrNull { !it.albumArtUri.isNullOrBlank() }?.albumArtUri,
+                    artUri = tracks.firstOrNull { !it.artKey.isNullOrBlank() }?.artKey,
                     trackCount = tracks.size
                 )
             }
@@ -241,7 +240,7 @@ fun AlbumsScreen(query: String) {
                 subtitle = "${tracks.size} tracks",
                 onBack = { selectedAlbum = null },
                 onPlayAll = { playAll(context, tracks, album) },
-                artUri = tracks.firstOrNull { !it.albumArtUri.isNullOrBlank() }?.albumArtUri
+                artUri = tracks.firstOrNull { !it.artKey.isNullOrBlank() }?.artKey
             )
             LazyColumn(Modifier.weight(1f)) {
                 items(tracks, key = { it.id }) { song ->
@@ -461,7 +460,7 @@ fun PlaylistsScreen() {
                                 song = song,
                                 subtitle = song.artist,
                                 isCurrent = song.id == currentId,
-                                onClick = { playSongWithContext(context, song) }
+                                onClick = { VlcMusicPlayer.playQueue(context, tracks, tracks.indexOf(song), open.name) }
                             )
                         }
                     }
@@ -517,7 +516,7 @@ fun SongContextMenu(song: Song, context: android.content.Context, onDismiss: () 
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                AlbumArt(song.albumArtUri, Modifier.size(48.dp))
+                AlbumArt(song.artKey, Modifier.size(48.dp))
                 Spacer(Modifier.width(16.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
@@ -533,11 +532,7 @@ fun SongContextMenu(song: Song, context: android.content.Context, onDismiss: () 
             }
             Spacer(Modifier.height(8.dp))
             VlcMenuRow(R.drawable.ic_next, "Play next") {
-                val queue = VlcMusicPlayer.queue.value.toMutableList()
-                val index = VlcMusicPlayer.currentIndex.value
-                val insertAt = (index + 1).coerceIn(0, queue.size)
-                queue.add(insertAt, song)
-                VlcMusicPlayer.playQueue(context, queue, VlcMusicPlayer.currentIndex.value, VlcMusicPlayer.queueLabel.value)
+                VlcMusicPlayer.addNext(context, song)
                 onDismiss()
             }
             VlcMenuRow(R.drawable.ic_playlist, "Add to playlist") { showAdd = true }
@@ -639,7 +634,7 @@ fun SongInfoSheet(song: Song, context: android.content.Context, onDismiss: () ->
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = NothingSurface2) {
         Column(Modifier.padding(start = 24.dp, end = 24.dp, bottom = 24.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                AlbumArt(song.albumArtUri, Modifier.size(48.dp))
+                AlbumArt(song.artKey, Modifier.size(48.dp))
                 Spacer(Modifier.width(16.dp))
                 Text(
                     song.title,
@@ -675,7 +670,6 @@ fun playSongWithContext(context: android.content.Context, song: Song) {
     val (queue, label) = com.nothingmusic.data.AutoQueue.buildForSong(context, song)
     val index = queue.indexOfFirst { it.id == song.id }.coerceAtLeast(0)
     VlcMusicPlayer.playQueue(context, queue, index, label)
-    HmsAnalytics.trackSongPlayed(context, song.title, song.artist)
 }
 
 // ---------------------------------------------------------------------------
@@ -689,6 +683,8 @@ fun SettingsScreen() {
     var crossfade by remember { mutableStateOf(SettingsStore.crossfadeEnabled(context)) }
     var sleepDefault by remember { mutableStateOf(SettingsStore.sleepDefaultMinutes(context)) }
     var updateStatus by remember { mutableStateOf("") }
+    var update by remember { mutableStateOf<UpdateInfo?>(null) }
+    update?.let { UpdateDialog(it) { update = null } }
     var checking by remember { mutableStateOf(false) }
     var scanning by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -780,7 +776,9 @@ fun SettingsScreen() {
                     checking = true
                     updateStatus = "Checking…"
                     scope.launch {
-                        updateStatus = withContext(kotlinx.coroutines.Dispatchers.IO) { checkForUpdate(context) }
+                        val result = withContext(kotlinx.coroutines.Dispatchers.IO) { checkForUpdate(context) }
+                        update = result.info
+                        updateStatus = result.status
                         checking = false
                     }
                 }
@@ -792,29 +790,6 @@ fun SettingsScreen() {
             fontSize = 12.sp,
             modifier = Modifier.padding(start = 16.dp, top = 8.dp)
         )
-    }
-}
-
-private suspend fun checkForUpdate(context: android.content.Context): String {
-    return try {
-        val repo = SettingsStore.githubRepo(context)
-        val url = java.net.URL("https://api.github.com/repos/$repo/releases/latest")
-        val connection = url.openConnection() as java.net.HttpURLConnection
-        connection.requestMethod = "GET"
-        connection.connectTimeout = 10000
-        connection.readTimeout = 10000
-        connection.setRequestProperty("Accept", "application/vnd.github+json")
-        val code = connection.responseCode
-        if (code != 200) return "HTTP $code"
-        val text = connection.inputStream.bufferedReader().readText()
-        val json = org.json.JSONObject(text)
-        val tag = json.optString("tag_name")
-        val htmlUrl = json.optString("html_url")
-        val latest = tag.trimStart('v')
-        val current = context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "1.0"
-        if (latest != current && tag.isNotBlank()) "New version $tag available: $htmlUrl" else "Up to date ($current)"
-    } catch (e: Throwable) {
-        "Failed: ${e.message}"
     }
 }
 

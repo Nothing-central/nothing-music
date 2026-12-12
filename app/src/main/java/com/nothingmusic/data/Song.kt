@@ -12,4 +12,6 @@ data class Song(
     val uri: String, // file path for playback
     val contentUri: String? = null, // content:// uri for metadata/thumbnails
     val albumArtUri: String? = null
-)
+) {
+    val artKey: String get() = (contentUri ?: uri) + "\n" + (albumArtUri ?: "")
+}

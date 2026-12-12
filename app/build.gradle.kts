@@ -3,15 +3,7 @@ import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.agcp)
     alias(libs.plugins.kotlin.compose)
-}
-
-configurations.all {
-    resolutionStrategy {
-        force("com.huawei.android.hms:security-base:2.0.0.302")
-        force("com.huawei.android.hms:security-encrypt:2.0.0.302")
-    }
 }
 
 /**
@@ -43,13 +35,13 @@ android {
         applicationId = "com.nothingmusic"
         minSdk = 24
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.0.1-beta"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         ndk {
-            abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
+            abiFilters += listOf("arm64-v8a")
         }
     }
 
@@ -111,16 +103,16 @@ dependencies {
     // require 1.3.0 or newer (lint: InvalidFragmentVersionForActivityResult).
     implementation("androidx.fragment:fragment:1.8.9")
 
-    // HMS
-    implementation("com.huawei.hms:base:6.11.0.302")
-    implementation("com.huawei.hms:hwid:6.14.0.300")
-    implementation("com.huawei.hms:push:6.13.0.302")
-    implementation("com.huawei.hms:hianalytics:6.12.0.301")
-    implementation("com.huawei.hms:iap:6.16.6.306")
-
     // libVLC
     implementation("org.videolan.android:libvlc-all:3.6.0")
 
     // MediaSession
     implementation("androidx.media:media:1.0.0")
+}
+
+android {
+    buildFeatures { buildConfig = true }
+    defaultConfig {
+        buildConfigField("boolean", "HUAWEI", "${project.hasProperty("huawei")}")
+    }
 }
