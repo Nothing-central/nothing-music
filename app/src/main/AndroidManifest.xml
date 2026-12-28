@@ -11,6 +11,13 @@
     <!-- Uncomment only if your overlay draws over other apps -->
     <!-- <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" /> -->
 
+    <uses-permission android:name="com.nothingmusic.permission.CONTROL" />
+
+    <!-- Only apps signed with the same key can hold this permission. -->
+    <permission
+        android:name="com.nothingmusic.permission.CONTROL"
+        android:protectionLevel="signature" />
+
     <application
         android:name=".NothingMusicApplication"
         tools:replace="android:allowBackup"
@@ -43,6 +50,18 @@
             android:name=".MusicScanService"
             android:foregroundServiceType="mediaPlayback"
             android:exported="false" />
+
+        <receiver
+            android:name=".ExternalControlReceiver"
+            android:exported="true"
+            android:permission="com.nothingmusic.permission.CONTROL">
+            <intent-filter>
+                <action android:name="com.nothingmusic.ACTION_PLAY" />
+                <action android:name="com.nothingmusic.ACTION_PAUSE" />
+                <action android:name="com.nothingmusic.ACTION_NEXT" />
+                <action android:name="com.nothingmusic.ACTION_SEARCH" />
+            </intent-filter>
+        </receiver>
 
         <receiver
             android:name=".MusicWidgetProvider"

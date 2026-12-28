@@ -61,12 +61,13 @@ fun QueueScreen(onClose: () -> Unit) {
             confirmButton = {
                 TextButton(onClick = {
                     if (name.isNotBlank()) {
+                        val chosen = VlcMusicPlayer.selectedSongs().map { it.id }.distinct()
                         val made = PlaylistStore.create(context, name.trim())
                         val all = PlaylistStore.load(context).map {
-                            if (it.id == made.id) it.copy(songIds = queue.map { s -> s.id }.distinct()) else it
+                            if (it.id == made.id) it.copy(songIds = chosen) else it
                         }
                         PlaylistStore.save(context, all)
-                        android.widget.Toast.makeText(context, "Playlist saved", android.widget.Toast.LENGTH_SHORT).show()
+                        android.widget.Toast.makeText(context, "Playlist saved (${chosen.size} tracks)", android.widget.Toast.LENGTH_SHORT).show()
                         name = ""
                         saving = false
                     }

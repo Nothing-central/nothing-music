@@ -667,9 +667,9 @@ fun InfoRow(label: String, value: String) {
 }
 
 fun playSongWithContext(context: android.content.Context, song: Song) {
-    val (queue, label) = com.nothingmusic.data.AutoQueue.buildForSong(context, song)
-    val index = queue.indexOfFirst { it.id == song.id }.coerceAtLeast(0)
-    VlcMusicPlayer.playQueue(context, queue, index, label)
+    val result = com.nothingmusic.data.AutoQueue.buildForSong(context, song)
+    val index = result.queue.indexOfFirst { it.id == song.id }.coerceAtLeast(0)
+    VlcMusicPlayer.playQueue(context, result.queue, index, result.label, result.autoIds)
 }
 
 // ---------------------------------------------------------------------------
